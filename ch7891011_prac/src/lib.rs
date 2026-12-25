@@ -103,9 +103,56 @@ pub mod combination {
         if curr.is_empty() || pool.is_empty() {
             return Err(NextError::EmptyInput);
         }
+        if curr.windows(2).any(|w| w[0] >= w[1]) || pool.windows(2).any(|w| w[0] >= w[1]) {
+            return Err(NextError::InvalidInput("not strictly increasing sorted".into()));
+        }
+        
+        let n = pool.len();
+        let r = curr.len();
+        
+        if r > n {
+            return Err(NextError::InvalidInput("curr size is bigger than pool".into()));
+        }
+        
+        let mut indices = Vec::with_capacity(r);
+        let mut search_start = 0;
+        for item in curr {
+            match pool[search_start..].binary_search(item) {
+                Ok(rel_pos) => {
+                    let abs_pos = search_start + rel_pos;
+                    indices.push(abs_pos);
+                    search_start = abs_pos + 1;
+                }
+                Err(_) => return Err(NextError::InvalidInput("Not Existed value in pool".into())),
+            }
+        }
+        
+        let mut idx: Option<usize> = None;
+        
+        for i in (0..r).rev() {
+            
+            let max_pos = n - r + i;
+            if indices[i] < max_pos {
+                idx = Some(i);
+                break;
+            }
+        }
 
-        // TODO:
-        Err(NextError::NoLargerExists)
+        let pos = match idx {
+            Some(i) => i,
+            None => return Err(NextError::NoLargerExists),
+        };
+
+        let mut ans = curr.to_vec();
+        ans[pos] = pool[indices[pos] + 1].clone();
+        
+        let mut k = indices[pos] + 2;
+        for j in (pos + 1)..r {
+            ans[j] = pool[k].clone();
+            k += 1;
+        }
+
+        Ok(ans)
     }
 }
 
@@ -117,7 +164,13 @@ mod tests {
         
         use super::permutation::next_larger_permutation;
         use super::NextError;
-
+        
+        #[test]
+        fn happy_i32_2() {
+            let input = vec![1, 3, 19, 4, 8, 17, 18, 16];
+            let res = next_larger_permutation(&input).unwrap();
+            assert_eq!(res, vec![1, 3, 19, 4, 8, 18, 16, 17]);
+        }
         #[test]
         fn happy_i32() {
             let input = vec![1, 2, 3];
@@ -164,14 +217,12 @@ mod tests {
         #[test]
         fn non_binary_chars() {
             assert_eq!(next_larger_bit_string("0102"), Err(NextError::InvalidInput("only 0 and 1".into())));
-            
             assert_eq!(next_larger_bit_string("a101"), Err(NextError::InvalidInput("only 0 and 1".into())));
         }
 
         #[test]
         fn all_ones() {
             assert_eq!(next_larger_bit_string("1"), Err(NextError::NoLargerExists));
-
             assert_eq!(next_larger_bit_string("1111"), Err(NextError::NoLargerExists));
         }
 
@@ -181,6 +232,20 @@ mod tests {
             assert_eq!(next_larger_bit_string("000"), Ok("001".to_string()));
             assert_eq!(next_larger_bit_string("0101"), Ok("0110".to_string()));
             assert_eq!(next_larger_bit_string("0111"), Ok("1000".to_string()));
+        }
+    }
+
+    mod combination_tests {
+        use super::combination::next_larger_combination;
+        use super::NextError;
+
+        #[test]
+        fn happy_i32_array() {
+            let pool = vec![1, 3, 6, 12, 23, 34, 50];
+            let curr = vec![1, 6, 12, 50];
+
+            let ans = next_larger_combination(&curr, &pool).unwrap();
+            assert_eq!(ans, vec![1, 6, 23, 34]);
         }
     }
 }
